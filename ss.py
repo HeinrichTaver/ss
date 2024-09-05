@@ -4,10 +4,13 @@
 
 ## ToDo:
 
+# [ ] Fix `./pub/{sub}` (error at line 139) not being created
+# automatically
+
 ## Code:
 
 __author__ = "Heinrich van Tol Taver"
-__version__ = "0.0.4"
+__version__ = "0.0.5"
 
 import argparse
 import gzip
@@ -146,7 +149,9 @@ if __name__ == "__main__":
 
                     for line in out_data.split("\n"):
                         try:
-                            if dest_file.split("/")[0] in line:
+                            if dest_file == "index.html" and 'href="/"' in line:
+                                out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", "header__link_current"))
+                            elif dest_file.split("/")[0] in line:
                                 out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", "header__link_current"))
                             else:
                                 out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", ""))
