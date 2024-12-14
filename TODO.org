@@ -1,0 +1,110 @@
+#+title: TODO
+#+date: <2024-09-06 sex>
+#+author: Heinrich van Tol Taver
+#+email: git.heinrich.taver@runbox.com
+
+* TODO Remover todas as configurações /hard coded/
+
+A ideia é que o ~ss~ seja inteiramente configurável. Definirei valores
+padrões no código fonte, mas todos poderão ser substituídos no arquivo
+de configuração.
+
+Não gosta de usar ~%MAIN~ nos seus templates? Não tem problema! Não
+gosta da estrutura ~/src/{sub}/{pages,templates}~? Não tem problema!
+Tudo deverá ser configurável.
+
+* TODO Adicionar branding compartilhado
+
+É desnecessário e tende a erros copiar e colar as variáveis de
+branding em todos os arquivos de CSS. Creio que definir uma variável
+~%BRANDING~ que seja substituída durante a etapa de construção do site
+seja a melhor saída.
+
+O arquivo de /branding/ num primeiro momento pode ficar em
+~/src/@/branding.css~, podendo ser alterado para onde eu desejar
+depois que eu implementar o arquivo de configuração corretamente.
+
+* TODO Expandir fluxo de substituição de macros para arquivos CSS e JS
+
+Expandir o recurso de /templating/ para abranger HTML, CSS e JS me
+permitirá uma melhor modularização e reaproveitamento de códigos
+importantes, diminuindo os pontos de falha e garantindo consistêncio
+por todo o site.
+
+* TODO Implementar arquivos de configuração global e por subdomínio
+
+A ideia é que eu consiga configurar apontamento de diretórios
+compartilhados e seu equivalente local; definir macros globais;
+definir macros do site; etc.
+
+É preciso reduzir as chances de errar, especialmente em itens
+importantes como links de afiliação. Ao invés de definir essas coisas
+nas macros de cada página, o ~ss~ deve acessar os arquivos de
+configuração para a busca de informações mais sensíveis.
+
+* TODO Adicionar suporte a arquivos de CSS locais
+
+Sempre que o ~ss~ identificar que há um CSS local, adicionar uma tag
+~<link rel="stylesheet">~ extra na página resultante.
+
+Com isto implementado, creio que seria possível criar uma estrutura
+onde consigo carregar CSS extra apenas quando necessário. A ideia é
+que o ~/index.css~ seja o mais abrangente e conforme a hierarquia de
+diretórios vai ficando mais profundas, sejam carregadas regras de
+estilização exclusivas daquele subdiretório, por exemplo
+~/legal/index.css~ para as páginas legais.
+
+* TODO Tratar abertura de arquivos independente de sistema operacional
+
+Inicialmente esta tarefa foi criada pensando na implementação em
+Python e uso do método ~os.path.realpath~ (ou similar). Provavelmente
+em Racket há métodos semelhantes.
+
+* TODO Adicionar recurso para atualização do site no VPS
+
+Talvez seja possível integrar a ferramenta ~ss~ com a ~rsync~ e
+atualizar o site final. Provavelmente devo permitir configuração de
+diretórios que nunca devem ser substituídos, como aqueles que
+armazenam scripts de terceiros e são gerenciados por outros scripts.
+
+* TODO Adicionar recurso geração de sitemap.xml automática
+
+Para que os motores de busca indexem corretamente o site e mantenham
+seus índices atualizados, idealmente deve-ser fornecer um
+~sitemap.xml~. Atualmente este arquivo está sendo gerado manualmente,
+mas deve ser bem simples de automatizar isto durante a etapa de
+construção do site.
+
+A tag ~lastmod~ será preenchida com a data de modificação dos arquivos
+presentes em ~/src/{sub}/pages/*~.
+
+* TODO Adicionar recurso para remoção de comentários no código
+
+Para diminuir o tamanho dos arquivos finais, no processamento com
+~--compress~ ativo, remover os comentários seria interessante,
+evitando uma etapa que hoje é manual.
+
+Talvez seja possível reaproveitar o mecanismo que identifica a
+identação do conteúdo. O mecanismo também deve ser capaz de trabalhar
+com diferentes tipos de arquivo (HTML, CSS e JS basicamente).
+
+* TODO Adicionar recurso para validação de /anchor tags/
+
+Para evitar redirecionamentos desnecessários, as /anchor tags/ para
+diretórios devem ser finalizadas com ~/~.
+
+Pode ser que este recurso seja redundante se eu conseguir configurar o
+~httpd~ do /OpenBSD/ para que ele reescreva as requisições
+incorretas. Por outro lado, pode ser que o mecanismo implementado aqui
+seja útil para outros validadores futuros, se for genérico o
+suficiente.
+
+* TODO URLs quebram a substituição das macros
+
+Uma vez que URLs começam com ~https:~, o uso do caractere ~:~
+separador de /chave/ e /valor/ das macros está gerando alguns
+problemas. Preciso identificar uma abordagem melhor, ou algo que junte
+as partes indevidamente separadas.
+
+Por enquanto estou usando a solução de contorno ~https://%MACRO~,
+assim não preciso lidar com dois ~:~ numa mesma linha.

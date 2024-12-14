@@ -92,7 +92,7 @@ if __name__ == "__main__":
                     pass
 
             if (os.path.isdir(page)):
-                exit # TODO: is using an exit here correct?
+                continue
 
             if (not page.endswith(".html") and os.path.isfile(page)):
                 logging.debug(f"{sub} {dest_file}: Copying to {dir_pub}{sub}/{dest_file}")
@@ -108,6 +108,10 @@ if __name__ == "__main__":
 
                 continue
 
+            # TODO: think about the mechanism another time. The idea
+            #       here is to grab the main domain's legal stuff and
+            #       just copy it into the subdomain
+            has_legal = False
             with open(page) as p:
                 logging.info(f"{sub} {dest_file}: Building...")
 
@@ -149,12 +153,18 @@ if __name__ == "__main__":
 
                     for line in out_data.split("\n"):
                         try:
+                            # if dest_file.split("/")[0] in line:
+                            #     out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", "header__link_current"))
+                            # else:
+                            #     out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", ""))
+
                             if dest_file == "index.html" and 'href="/"' in line:
-                                out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", "header__link_current"))
+                                out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", "page-header__link_current"))
                             elif dest_file.split("/")[0] in line:
-                                out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", "header__link_current"))
+                                out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", "page-header__link_current"))
                             else:
                                 out_data = out_data.replace(line, line.replace("%CURRENT-PAGE", ""))
+
                         except:
                             continue
 
