@@ -54,12 +54,6 @@ diretórios vai ficando mais profundas, sejam carregadas regras de
 estilização exclusivas daquele subdiretório, por exemplo
 ~/legal/index.css~ para as páginas legais.
 
-* TODO Tratar abertura de arquivos independente de sistema operacional
-
-Inicialmente esta tarefa foi criada pensando na implementação em
-Python e uso do método ~os.path.realpath~ (ou similar). Provavelmente
-em Racket há métodos semelhantes.
-
 * TODO Adicionar recurso para atualização do site no VPS
 
 Talvez seja possível integrar a ferramenta ~ss~ com a ~rsync~ e
@@ -108,3 +102,10 @@ as partes indevidamente separadas.
 
 Por enquanto estou usando a solução de contorno ~https://%MACRO~,
 assim não preciso lidar com dois ~:~ numa mesma linha.
+
+* DONE Tratar abertura de arquivos independente de sistema operacional
+CLOSED: [2024-12-21]
+
+Inicialmente esta tarefa foi criada pensando na implementação em
+Python e uso do método ~os.path.realpath~ (ou similar). Provavelmente
+em Racket há métodos semelhantes.
