@@ -26,18 +26,16 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.1.0")
+(define __version__ "0.1.1")
 
 ;; Parameters
 
 (define param-compress (make-parameter #f))
-(define param-pub (make-parameter "pub"))
-(define param-src (make-parameter "src"))
+(define param-pub (make-parameter "pub/"))
+(define param-src (make-parameter "src/"))
 (define param-verbose (make-parameter #f))
 
-;; Functions
-
-;;; Logging
+;; Logging functions
 
 (define (display-log level message)
   (unless (and (not (param-verbose)) (eq? level 'DEBUG))
@@ -46,43 +44,46 @@
 (define display-debug (curry display-log 'DEBUG))
 (define display-info (curry display-log 'INFO))
 
-;;; Main
+;; Auxiliary functions
+
+(define (get-macro-indent macro-str file-port)
+  (define macro-indent
+    (for/fold ([indent 0])
+              ([line (in-lines file-port)])
+      (or (string-contains line macro-str) indent)))
+
+  (file-position file-port 0)
+
+  macro-indent)
+
+;; Main functions
 
 (define (build-subdomain sub)
   (display-info (format "~a: Building..." sub))
 
-  (define template
-    (open-input-file (format "~a/~a/templates/default.html" (param-src) sub)))
+  (call-with-input-file (format "~a~a/templates/default.html" (param-src) sub)
+    (lambda (template-port)
+      (display-debug (format "~a template: ~v" sub template-port))
 
-  (display-debug (format "~a template: ~v" sub template))
+      (define main-indent (get-macro-indent "%MAIN" template-port))
 
-  (define main-indent
-    (for/fold ([indent 0])
-              ([line (in-lines template)])
-      (or (string-contains line "%MAIN") indent)))
+      (display-debug (format "~a template main-indent: ~v" sub main-indent))
 
-  (file-position template 0)
+      (define src-files
+        (for/list ([file (in-directory (format "~a~a/pages" (param-src) sub))]
+                   #:when (not (directory-exists? file)))
+          file))
 
-  (display-debug (format "~a template main-indent: ~v" sub main-indent))
+      (display-debug (format "~a src-files: ~v" sub src-files))
 
-  (define src-files
-    (for/list ([file (in-directory (format "~a/~a/pages" (param-src) sub))]
-               #:when (not (directory-exists? file)))
-      file))
+      (for-each (curry build-file sub template-port main-indent) src-files)))
 
-  (display-debug (format "~a pages: ~v" sub src-files))
-
-  (for-each (curry build-file sub template main-indent) src-files)
-
-  (display-info (format "~a: Done" sub))
-
-  (close-input-port template))
+  (display-info (format "~a: Done" sub)))
 
 (define (build-file sub template indent src-file)
   (define dest-file
     (apply build-path
-           (append (list (string->path (param-pub)))
-                   (list sub)
+           (append (list (string->path (format "~a~a" (param-pub) sub)))
                    (cdddr (explode-path src-file)))))
 
   (define dest-dir (path-only dest-file))
@@ -94,16 +95,16 @@
   (unless (directory-exists? dest-dir)
     (make-directory* dest-dir))
 
-  (define dest-file-for-display
-    (apply build-path (cddr (explode-path dest-file))))
+  (define src-file-for-display
+    (apply build-path (cdddr (explode-path src-file))))
 
   (cond
     [(path-has-extension? dest-file #".html")
      (call-with-input-file src-file
-       (lambda (src-data)
+       (lambda (src-port)
          (display-info (format "~a ~a: Building into ~a"
                                sub
-                               dest-file-for-display
+                               src-file-for-display
                                dest-file))
 
          (define file-header (make-hash))
@@ -113,7 +114,7 @@
          (define content-reading #f)
          (define content-start #t)
 
-         (for ([line (in-lines src-data)])
+         (for ([line (in-lines src-port)])
            (cond
              [(string-contains? line "-->")
               (set! header-reading #f)]
@@ -137,22 +138,22 @@
 
          (display-debug (format "~a ~a file-header : ~a"
                                 sub
-                                dest-file-for-display
+                                src-file-for-display
                                 file-header))
          (display-debug (format "~a ~a file-content: ~a"
                                 sub
-                                dest-file-for-display
+                                src-file-for-display
                                 file-content))
 
          (call-with-output-file dest-file
            #:exists 'replace
-           (lambda (dest-data)
+           (lambda (dest-port)
              (define dest-content "")
 
              (for ([line (in-lines template)])
                (cond
                  [(string-contains? line "%CURRENT-PAGE")
-                  (define path (or (path-only dest-file-for-display) "/"))
+                  (define path (or (path-only src-file-for-display) "/"))
 
                   (when (path? path)
                     (set! path (string-replace (path->string path)
@@ -193,18 +194,18 @@
                                      (format "%~a" header)
                                      (hash-ref file-header header))))
 
-             (display dest-content dest-data)))))]
+             (display dest-content dest-port)))))]
     [else
      (display-info (format "~a ~a: Copying to ~a"
                            sub
-                           dest-file-for-display
+                           src-file-for-display
                            dest-file))
 
      (copy-file src-file dest-file #:exists-ok? #t)])
 
   (when (param-compress)
     (display-info
-     (format "~a ~a: Compressing..." sub dest-file-for-display))
+     (format "~a ~a: Compressing..." sub src-file-for-display))
 
     (gzip dest-file)))
 
