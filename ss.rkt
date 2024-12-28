@@ -27,7 +27,7 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.2.0")
+(define __version__ "0.3.0")
 
 ;; Parameters
 
@@ -61,16 +61,14 @@
 ;; Main functions
 
 (define (build-file sub template indent src-file)
-  (define dest-file
-    (apply build-path
-           (append (list (string->path (format "~a~a" (param-pub) sub)))
-                   (cdddr (explode-path src-file)))))
-
+  (define dest-file (apply build-path
+                           (cons (format "~a~a" (param-pub) sub)
+                                 (cdddr (explode-path src-file)))))
   (define dest-dir (path-only dest-file))
 
-  (display-debug (format "~a src-file : ~v" sub src-file))
-  (display-debug (format "~a dest-dir : ~v" sub dest-dir))
-  (display-debug (format "~a dest-file: ~v" sub dest-file))
+  (display-debug (format "[~a] src-file: ~v" sub src-file))
+  (display-debug (format "[~a] dest-dir: ~v" sub dest-dir))
+  (display-debug (format "[~a] dest-file: ~v" sub dest-file))
 
   (unless (directory-exists? dest-dir)
     (make-directory* dest-dir))
@@ -82,7 +80,7 @@
     [(path-has-extension? dest-file #".html")
      (call-with-input-file src-file
        (lambda (src-port)
-         (display-info (format "~a: Building ~a"
+         (display-info (format "[~a] Building ~a"
                                sub
                                src-file-for-display))
 
@@ -121,11 +119,11 @@
                   [else
                    (set! file-content (string-append file-content indented-line))]))]))
 
-         (display-debug (format "~a ~a file-header : ~a"
+         (display-debug (format "[~a] ~a file-header : ~a"
                                 sub
                                 src-file-for-display
                                 file-header))
-         (display-debug (format "~a ~a file-content: ~a"
+         (display-debug (format "[~a] ~a file-content: ~a"
                                 sub
                                 src-file-for-display
                                 file-content))
@@ -184,7 +182,7 @@
              (display dest-content dest-port)))))]
 
     [else
-     (display-info (format "~a: Copying ~a"
+     (display-info (format "[~a] Copying ~a"
                            sub
                            src-file-for-display))
 
@@ -192,12 +190,12 @@
 
   (when (param-compress)
     (display-info
-     (format "~a: Compressing ~a" sub src-file-for-display))
+     (format "[~a] Compressing ~a" sub src-file-for-display))
 
     (gzip dest-file)))
 
 (define (build-sitemap sub src-files)
-  (display-info (format "~a: Generating sitemap.xml" sub))
+  (display-info (format "[~a] Generating sitemap.xml" sub))
 
   (define template #<<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -264,44 +262,53 @@ EOF
             ])
          (when first-url
            (set! first-url #f)))))
-     src-files)
+   src-files)
 
   (call-with-output-file
-    (apply build-path
-           (append (list (string->path (format "~a~a" (param-pub) sub)))
-                   (list "sitemap.xml")))
-           #:exists 'replace
+    (string->path (format "~a~a/sitemap.xml" (param-pub) sub))
+    #:exists 'replace
     (lambda (dest-port)
       (display (format template urls) dest-port))))
 
 (define (build-subdomain sub)
-  (display-info (format "~a: Building subdomain" sub))
+  (display-info (format "[~a] Building subdomain" sub))
 
   (call-with-input-file (format "~a~a/templates/default.html" (param-src) sub)
     (lambda (template-port)
-      (display-debug (format "~a template: ~v" sub template-port))
+      (display-debug (format "[~a] template: ~v" sub template-port))
 
       (define main-indent (get-macro-indent "%MAIN" template-port))
 
-      (display-debug (format "~a template main-indent: ~v" sub main-indent))
+      (display-debug (format "[~a] main-indent: ~v" sub main-indent))
 
       (define src-files
         (for/list ([file (in-directory (format "~a~a/pages" (param-src) sub))]
                    #:when (not (directory-exists? file)))
           file))
 
-      (display-debug (format "~a src-files: ~v" sub src-files))
+      (display-debug (format "[~a] src-files: ~v" sub src-files))
 
       (for-each (curry build-file sub template-port main-indent) src-files)
 
+      (define shared-files
+        (for/list ([file (in-directory (format "~a@" (param-src)))] ; TODO: maybe have a param-shared
+                   #:when (not (directory-exists? file)))
+          file))
+
+      (display-debug (format "[~a] shared-files: ~v" sub shared-files))
+
+      (for-each (curry build-file sub template-port main-indent) shared-files)
+
       (build-sitemap sub src-files)))
 
-  (display-info (format "~a: Done" sub)))
+  (display-info (format "[~a] Done" sub)))
 
 (define (main)
   (display-info "Starting Site Synthesizer")
 
-  (define subdomains (directory-list (param-src)))
+  (define subdomains(filter (lambda (sub)
+                              (not (equal? (string->path "@") sub)))
+                            (directory-list (param-src))))
 
   (display-debug (format "subdomains: ~v" subdomains))
 
