@@ -61,17 +61,6 @@ atualizar o site final. Provavelmente devo permitir configuração de
 diretórios que nunca devem ser substituídos, como aqueles que
 armazenam scripts de terceiros e são gerenciados por outros scripts.
 
-* TODO Adicionar recurso geração de sitemap.xml automática
-
-Para que os motores de busca indexem corretamente o site e mantenham
-seus índices atualizados, idealmente deve-ser fornecer um
-~sitemap.xml~. Atualmente este arquivo está sendo gerado manualmente,
-mas deve ser bem simples de automatizar isto durante a etapa de
-construção do site.
-
-A tag ~lastmod~ será preenchida com a data de modificação dos arquivos
-presentes em ~/src/{sub}/pages/*~.
-
 * TODO Adicionar recurso para remoção de comentários no código
 
 Para diminuir o tamanho dos arquivos finais, no processamento com
@@ -109,3 +98,15 @@ CLOSED: [2024-12-21]
 Inicialmente esta tarefa foi criada pensando na implementação em
 Python e uso do método ~os.path.realpath~ (ou similar). Provavelmente
 em Racket há métodos semelhantes.
+
+* DONE Adicionar recurso geração de sitemap.xml automática
+CLOSED: [2024-12-27]
+
+Para que os motores de busca indexem corretamente o site e mantenham
+seus índices atualizados, idealmente deve-ser fornecer um
+~sitemap.xml~. Atualmente este arquivo está sendo gerado manualmente,
+mas deve ser bem simples de automatizar isto durante a etapa de
+construção do site.
+
+A tag ~lastmod~ será preenchida com a data de modificação dos arquivos
+presentes em ~/src/{sub}/pages/*~.
