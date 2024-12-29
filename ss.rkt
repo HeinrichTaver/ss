@@ -27,7 +27,7 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.3.0")
+(define __version__ "0.3.1")
 
 ;; Parameters
 
@@ -159,6 +159,22 @@
                                                        current-page)
                                        "\n"))]
 
+
+                 [(string-contains? line "%MAIN-EXTRA-CLASS")
+                  ;; TODO: refactor into a less hacky solution
+                  (set! dest-content
+                        (string-append
+                         dest-content
+                         (string-replace
+                          line
+                          " %MAIN-EXTRA-CLASS" ; TODO: blank shouldn't be necessary
+                          (if (hash-has-key? file-header "MAIN-EXTRA-CLASS")
+                              (string-append
+                               " "
+                               (hash-ref file-header "MAIN-EXTRA-CLASS"))
+                              ""))
+                         "\n"))]
+
                  [(string-contains? line "%MAIN")
                   (set! dest-content
                         (string-append dest-content
@@ -271,7 +287,7 @@ EOF
       (display (format template urls) dest-port))))
 
 (define (build-subdomain sub)
-  (display-info (format "[~a] Building subdomain" sub))
+  (display-info (format "[~a] Building into ~a~a" sub (param-pub) sub))
 
   (call-with-input-file (format "~a~a/templates/default.html" (param-src) sub)
     (lambda (template-port)
