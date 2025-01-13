@@ -27,7 +27,7 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.3.1")
+(define __version__ "0.3.2")
 
 ;; Parameters
 
@@ -230,7 +230,7 @@ EOF
      (let* ([file-modify-date
              (seconds->date (file-or-directory-modify-seconds f))]
             [lastmod
-             (format "~a-~a-~a"
+             (format "~a-~a-~a" ; TODO: day and month added as 1 or 7, instead of 01 or 07
                      (date-year file-modify-date)
                      (date-month file-modify-date)
                      (date-day file-modify-date))]
@@ -306,7 +306,7 @@ EOF
 
       (for-each (curry build-file sub template-port main-indent) src-files)
 
-      (define shared-files
+      (define shared-files ; TODO: only `@/pages` should be included here
         (for/list ([file (in-directory (format "~a@" (param-src)))] ; TODO: maybe have a param-shared
                    #:when (not (directory-exists? file)))
           file))
@@ -315,7 +315,7 @@ EOF
 
       (for-each (curry build-file sub template-port main-indent) shared-files)
 
-      (build-sitemap sub src-files)))
+      (build-sitemap sub (append src-files shared-files))))
 
   (display-info (format "[~a] Done" sub)))
 
