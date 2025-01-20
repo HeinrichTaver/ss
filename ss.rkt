@@ -21,13 +21,14 @@
 (require racket/function)
 (require racket/list)
 (require racket/path)
+(require racket/port)
 (require racket/string)
 (require (only-in srfi/13 string-contains))
 
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.3.2")
+(define __version__ "0.4.0")
 
 ;; Parameters
 
@@ -58,9 +59,66 @@
 
   macro-indent)
 
+(define (get-file-header file-port)
+  (define file-header (make-hash))
+
+  (define header-reading #t)
+
+  (for ([line (in-lines file-port)]
+        #:break (or (string-contains? (string-downcase line) "!doctype")
+                    (not header-reading)))
+    (cond
+      [(string-contains? line "-->")
+       (set! header-reading #f)]
+
+      [(and header-reading
+            (non-empty-string? line)
+            (not (string-contains? line "<!--")))
+       (let ([kv (string-split line ":")])
+         (hash-set! file-header
+                    (string-trim (string-upcase (car kv)))
+                    (string-trim (cadr kv))))]))
+
+  (file-position file-port 0)
+
+  file-header)
+
+(define (get-file-content file-port indent)
+  (define file-content "")
+
+  (define header-reading #t)
+  (define content-reading #f)
+  (define content-start #t)
+
+  (for ([line (in-lines file-port)])
+    (cond
+      [(and header-reading
+            (or (string-contains? (string-downcase line) "!doctype")
+                (string-contains? line "-->")))
+       (set! header-reading #f)]
+
+      [(and (not header-reading)
+            (not content-reading)
+            (not (non-empty-string? line)))
+       (set! content-reading #t)]
+
+      [content-reading
+       (let* ([indent-spaces (make-string indent #\space)]
+              [indented-line (string-append "\n" indent-spaces line)])
+         (cond
+           [content-start
+            (set! file-content (string-append file-content line))
+            (set! content-start #f)]
+           [else
+            (set! file-content (string-append file-content indented-line))]))]))
+
+  (file-position file-port 0)
+
+  file-content)
+
 ;; Main functions
 
-(define (build-file sub template indent src-file)
+(define (build-file sub template template-header indent src-file)
   (define dest-file (apply build-path
                            (cons (format "~a~a" (param-pub) sub)
                                  (cdddr (explode-path src-file)))))
@@ -84,45 +142,15 @@
                                sub
                                src-file-for-display))
 
-         (define file-header (make-hash))
-         (define file-content "")
-
-         (define header-reading #t)
-         (define content-reading #f)
-         (define content-start #t)
-
-         (for ([line (in-lines src-port)])
-           (cond
-             [(string-contains? line "-->")
-              (set! header-reading #f)]
-
-             [(and header-reading
-                   (non-empty-string? line)
-                   (not (string-contains? line "<!--")))
-              (let ([kv (string-split line ":")])
-                (hash-set! file-header
-                           (string-trim (string-upcase (car kv)))
-                           (string-trim (cadr kv))))]
-
-             [(and (not header-reading)
-                   (not content-reading)
-                   (not (non-empty-string? line)))
-              (set! content-reading #t)]
-
-             [content-reading
-              (let* ([indent-spaces (make-string indent #\space)]
-                     [indented-line (string-append "\n" indent-spaces line)])
-                (cond
-                  [content-start
-                   (set! file-content (string-append file-content line))
-                   (set! content-start #f)]
-                  [else
-                   (set! file-content (string-append file-content indented-line))]))]))
+         (define file-header (get-file-header src-port))
 
          (display-debug (format "[~a] ~a file-header : ~a"
                                 sub
                                 src-file-for-display
                                 file-header))
+
+         (define file-content (get-file-content src-port indent))
+
          (display-debug (format "[~a] ~a file-content: ~a"
                                 sub
                                 src-file-for-display
@@ -189,11 +217,19 @@
 
              (file-position template 0)
 
-             (for ([header (in-hash-keys file-header)])
+             (define macros (make-hash))
+
+             (for ([key (in-hash-keys template-header)])
+               (hash-set! macros key (hash-ref template-header key)))
+
+             (for ([key (in-hash-keys file-header)])
+               (hash-set! macros key (hash-ref file-header key)))
+
+             (for ([macro (in-hash-keys macros)])
                (set! dest-content
                      (string-replace dest-content
-                                     (format "%~a" header)
-                                     (hash-ref file-header header))))
+                                     (format "%~a" macro)
+                                     (hash-ref macros macro))))
 
              (display dest-content dest-port)))))]
 
@@ -293,6 +329,18 @@ EOF
     (lambda (template-port)
       (display-debug (format "[~a] template: ~v" sub template-port))
 
+      (define template-header (get-file-header template-port))
+
+      (display-debug (format "[~a] template-header : ~a"
+                             sub
+                             template-header))
+
+      (define template-content (get-file-content template-port 0))
+
+      (display-debug (format "[~a] template-content: ~a"
+                             sub
+                             template-content))
+
       (define main-indent (get-macro-indent "%MAIN" template-port))
 
       (display-debug (format "[~a] main-indent: ~v" sub main-indent))
@@ -304,16 +352,29 @@ EOF
 
       (display-debug (format "[~a] src-files: ~v" sub src-files))
 
-      (for-each (curry build-file sub template-port main-indent) src-files)
-
-      (define shared-files ; TODO: only `@/pages` should be included here
-        (for/list ([file (in-directory (format "~a@" (param-src)))] ; TODO: maybe have a param-shared
+      (define shared-files
+        (for/list ([file (in-directory (format "~a@/pages" (param-src)))] ; TODO: maybe have a param-shared
                    #:when (not (directory-exists? file)))
           file))
 
       (display-debug (format "[~a] shared-files: ~v" sub shared-files))
 
-      (for-each (curry build-file sub template-port main-indent) shared-files)
+      (call-with-input-string
+       template-content
+       (lambda (string-port)
+         (for-each (curry build-file
+                          sub
+                          string-port
+                          template-header
+                          main-indent)
+                   src-files)
+
+         (for-each (curry build-file
+                          sub
+                          string-port
+                          template-header
+                          main-indent)
+                   shared-files)))
 
       (build-sitemap sub (append src-files shared-files))))
 

@@ -3,6 +3,15 @@
 #+author: Heinrich van Tol Taver
 #+email: git.heinrich.taver@runbox.com
 
+* TODO Usar macro de especialização no `body`
+
+Até o momento tenho usado a macro ~MAIN-EXTRA-CLASS~, que me permite
+definir estilizações para páginas específicas dentro do meu site, mas
+tais estilizações necessariamente precisam ocorrer dentro da tag
+~main~. Modificando para que a macro de especializacão de página seja
+movida para a tag ~body~ me permitirá inclusive alterar a visibilidade
+de elementos estruturais.
+
 * TODO Macros a nível de página não devem ser tratadas de maneira especial
 
 Adicionei o recurso à macro ~MAIN-EXTRA-CLASS~ através de mais uma
@@ -10,16 +19,6 @@ condição dentro do ~cond~ que trata a construção do arquivo
 final. Idealmente as macros /key value/ devem ser substituídas
 conforme o necessário e aquelas que sobrarem no template devem ser
 removidas.
-
-* TODO Implementar macros a nível de template
-
-Talvez redundante se o recurso de configuração através de arquivos de
-texto for implementado, permitir a definição de macros no template
-traria o conceito de macros globais ao utilitário. Por exemplo, para
-garantir que o link de afiliado correto seja aplicado a todas as
-páginas que compõem a presell, no momento preciso atuar manualmente
-alterando o link presente nas páginas legais, o que é inconveniente e
-também não escalável.
 
 * TODO Remover todas as configurações /hard coded/
 
@@ -128,3 +127,14 @@ construção do site.
 
 A tag ~lastmod~ será preenchida com a data de modificação dos arquivos
 presentes em ~/src/{sub}/pages/*~.
+
+* DONE Implementar macros a nível de template
+CLOSED: [2025-01-20]
+
+Talvez redundante se o recurso de configuração através de arquivos de
+texto for implementado, permitir a definição de macros no template
+traria o conceito de macros globais ao utilitário. Por exemplo, para
+garantir que o link de afiliado correto seja aplicado a todas as
+páginas que compõem a presell, no momento preciso atuar manualmente
+alterando o link presente nas páginas legais, o que é inconveniente e
+também não escalável.
