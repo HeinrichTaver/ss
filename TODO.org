@@ -3,6 +3,16 @@
 #+author: Heinrich van Tol Taver
 #+email: git.heinrich.taver@runbox.com
 
+* TODO Avaliar fluxo atual do utilitário
+
+Enquanto eu trabalhava na atualização ~0.5.0~ do ~ss~, notei que
+talvez seja possível simplificar o fluxo de construção dos arquivos,
+deixando pra processar certas coisas só quando são realmente
+necessárias e assim diminuir a quantidade de dados sendo passados de
+lá pra cá.
+
+Preciso desenhar o fluxo atual para avaliar melhor.
+
 * TODO Usar macro de especialização no `body`
 
 Até o momento tenho usado a macro ~MAIN-EXTRA-CLASS~, que me permite

@@ -28,7 +28,7 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.4.1")
+(define __version__ "0.5.0")
 
 ;; Parameters
 
@@ -49,15 +49,8 @@
 
 ;; Auxiliary functions
 
-(define (get-macro-indent macro-str file-port)
-  (define macro-indent
-    (for/fold ([indent 0])
-              ([line (in-lines file-port)])
-      (or (string-contains line macro-str) indent)))
-
-  (file-position file-port 0)
-
-  macro-indent)
+(define (get-macro-indent macro-str line-str)
+  (string-contains line-str macro-str))
 
 (define (empty-header? line)
   (or (string-contains? (string-downcase line) "!doctype")
@@ -122,9 +115,44 @@
 
   file-content)
 
+(define (insert-include-files file-content)
+  ;; TODO: doesn't work with <head>...</head>, for whatever reason
+
+  (define content-with-includes "")
+
+  (call-with-input-string
+   file-content
+   (lambda (string-port)
+     (for ([line (in-lines string-port)])
+       (cond
+         [(string-contains? line "%INCLUDE")
+          (define include-file (string-split line "/"))
+
+          (call-with-input-file
+            (string->path (format "include/~a/~a"
+                                  (cadr include-file)
+                                  (caddr include-file)))
+            (lambda (file-port)
+              (define include-indent (get-macro-indent "%INCLUDE" line))
+
+              (define include-file-content (get-file-content file-port include-indent))
+
+              (set! content-with-includes
+                    (string-append content-with-includes
+                                   (string-replace line
+                                                   #rx"%INCLUDE.*"
+                                                   include-file-content)
+                                   "\n"))))]
+
+         [else
+          (set! content-with-includes
+                (string-append content-with-includes line "\n"))]))))
+
+  content-with-includes)
+
 ;; Main functions
 
-(define (build-file sub template template-header indent src-file)
+(define (build-file sub template template-header src-file)
   (define dest-file (apply build-path
                            (cons (format "~a~a" (param-pub) sub)
                                  (cdddr (explode-path src-file)))))
@@ -154,13 +182,6 @@
                                 sub
                                 src-file-for-display
                                 file-header))
-
-         (define file-content (get-file-content src-port indent))
-
-         (display-debug (format "[~a] ~a file-content: ~a"
-                                sub
-                                src-file-for-display
-                                file-content))
 
          (call-with-output-file dest-file
            #:exists 'replace
@@ -210,11 +231,14 @@
                          "\n"))]
 
                  [(string-contains? line "%MAIN")
+                  (define main-indent (get-macro-indent "%MAIN" line))
+                  (define main-content (get-file-content src-port main-indent))
+
                   (set! dest-content
                         (string-append dest-content
                                        (string-replace line
                                                        "%MAIN"
-                                                       file-content)
+                                                       main-content)
                                        "\n"))]
 
                  [else
@@ -353,10 +377,6 @@ EOF
                              sub
                              template-content))
 
-      (define main-indent (get-macro-indent "%MAIN" template-port))
-
-      (display-debug (format "[~a] main-indent: ~v" sub main-indent))
-
       (define src-files
         (for/list ([file (in-directory (format "~a~a/pages" (param-src) sub))]
                    #:when (not (directory-exists? file)))
@@ -372,20 +392,18 @@ EOF
       (display-debug (format "[~a] shared-files: ~v" sub shared-files))
 
       (call-with-input-string
-       template-content
+       (insert-include-files template-content)
        (lambda (string-port)
          (for-each (curry build-file
                           sub
                           string-port
-                          template-header
-                          main-indent)
+                          template-header)
                    src-files)
 
          (for-each (curry build-file
                           sub
                           string-port
-                          template-header
-                          main-indent)
+                          template-header)
                    shared-files)))
 
       (build-sitemap sub (append src-files shared-files))))
