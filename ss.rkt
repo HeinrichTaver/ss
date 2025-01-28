@@ -28,7 +28,7 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.4.0")
+(define __version__ "0.4.1")
 
 ;; Parameters
 
@@ -59,14 +59,17 @@
 
   macro-indent)
 
+(define (empty-header? line)
+  (or (string-contains? (string-downcase line) "!doctype")
+      (string-contains? (string-downcase line) "class=")))
+
 (define (get-file-header file-port)
   (define file-header (make-hash))
 
   (define header-reading #t)
 
   (for ([line (in-lines file-port)]
-        #:break (or (string-contains? (string-downcase line) "!doctype")
-                    (not header-reading)))
+        #:break (or (empty-header? line) (not header-reading)))
     (cond
       [(string-contains? line "-->")
        (set! header-reading #f)]
@@ -91,10 +94,13 @@
   (define content-start #t)
 
   (for ([line (in-lines file-port)])
+    (when (empty-header? line)
+      (set! header-reading #f)
+      (set! content-reading #t))
+
     (cond
       [(and header-reading
-            (or (string-contains? (string-downcase line) "!doctype")
-                (string-contains? line "-->")))
+            (string-contains? line "-->"))
        (set! header-reading #f)]
 
       [(and (not header-reading)
@@ -188,18 +194,18 @@
                                        "\n"))]
 
 
-                 [(string-contains? line "%MAIN-EXTRA-CLASS")
+                 [(string-contains? line "%PAGE-CLASS")
                   ;; TODO: refactor into a less hacky solution
                   (set! dest-content
                         (string-append
                          dest-content
                          (string-replace
                           line
-                          " %MAIN-EXTRA-CLASS" ; TODO: blank shouldn't be necessary
-                          (if (hash-has-key? file-header "MAIN-EXTRA-CLASS")
+                          " %PAGE-CLASS" ; TODO: blank shouldn't be necessary
+                          (if (hash-has-key? file-header "PAGE-CLASS")
                               (string-append
                                " "
-                               (hash-ref file-header "MAIN-EXTRA-CLASS"))
+                               (hash-ref file-header "PAGE-CLASS"))
                               ""))
                          "\n"))]
 
@@ -266,10 +272,16 @@ EOF
      (let* ([file-modify-date
              (seconds->date (file-or-directory-modify-seconds f))]
             [lastmod
-             (format "~a-~a-~a" ; TODO: day and month added as 1 or 7, instead of 01 or 07
+             (format "~a-~a-~a"
                      (date-year file-modify-date)
-                     (date-month file-modify-date)
-                     (date-day file-modify-date))]
+                     (~a (date-month file-modify-date)
+                         #:align 'right
+                         #:left-pad-string "0"
+                         #:min-width 2)
+                     (~a (date-day file-modify-date)
+                         #:align 'right
+                         #:left-pad-string "0"
+                         #:min-width 2))]
             [subdomain
              (if (equal? sub (string->path "www"))
                  ""
