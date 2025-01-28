@@ -28,7 +28,7 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.5.0")
+(define __version__ "0.5.1")
 
 ;; Parameters
 
@@ -49,8 +49,21 @@
 
 ;; Auxiliary functions
 
-(define (get-macro-indent macro-str line-str)
-  (string-contains line-str macro-str))
+(define (get-macro-indent macro src [inline #f])
+  (define macro-indent 0)
+
+  (cond
+    [inline
+     (set! macro-indent (string-contains src macro))]
+
+    [else
+     (set! macro-indent
+           (for/fold ([indent 0])
+                     ([line (in-lines src)])
+             (or (string-contains line macro) indent)))
+     (file-position src 0)])
+
+  macro-indent)
 
 (define (empty-header? line)
   (or (string-contains? (string-downcase line) "!doctype")
@@ -133,7 +146,7 @@
                                   (cadr include-file)
                                   (caddr include-file)))
             (lambda (file-port)
-              (define include-indent (get-macro-indent "%INCLUDE" line))
+              (define include-indent (get-macro-indent "%INCLUDE" line #t))
 
               (define include-file-content (get-file-content file-port include-indent))
 
@@ -231,14 +244,17 @@
                          "\n"))]
 
                  [(string-contains? line "%MAIN")
-                  (define main-indent (get-macro-indent "%MAIN" line))
+                  ;; TODO: isolate this section and allow macro
+                  ;; replacement inside it
+
+                  (define main-indent (get-macro-indent "%MAIN" line #t))
                   (define main-content (get-file-content src-port main-indent))
 
                   (set! dest-content
                         (string-append dest-content
                                        (string-replace line
                                                        "%MAIN"
-                                                       main-content)
+                                                      (insert-include-files main-content))
                                        "\n"))]
 
                  [else
