@@ -23,51 +23,42 @@
 (require racket/path)
 (require racket/port)
 (require racket/string)
+
 (require (only-in srfi/13 string-contains))
 
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.5.1")
+(define __version__ "0.6.0")
 
 ;; Parameters
 
 (define param-compress (make-parameter #f))
+(define param-include (make-parameter "include/"))
 (define param-pub (make-parameter "pub/"))
+(define param-shared (make-parameter "share/"))
 (define param-src (make-parameter "src/"))
 (define param-verbose (make-parameter #f))
 
 ;; Logging functions
 
 (define (display-log level message)
-  (let ([min-width (if (param-verbose) 5 4)])
+  (let ([width (if (param-verbose) 5 4)])
     (unless (and (not (param-verbose)) (eq? level 'DEBUG))
-      (printf "~a: ~a\n" (~a level #:min-width min-width) message))))
+      (printf "~a: ~a\n" (~a level #:min-width width) message))))
 
 (define display-debug (curry display-log 'DEBUG))
 (define display-info (curry display-log 'INFO))
 
 ;; Auxiliary functions
 
-(define (get-macro-indent macro src [inline #f])
-  (define macro-indent 0)
-
-  (cond
-    [inline
-     (set! macro-indent (string-contains src macro))]
-
-    [else
-     (set! macro-indent
-           (for/fold ([indent 0])
-                     ([line (in-lines src)])
-             (or (string-contains line macro) indent)))
-     (file-position src 0)])
-
-  macro-indent)
-
 (define (empty-header? line)
   (or (string-contains? (string-downcase line) "!doctype")
-      (string-contains? (string-downcase line) "class=")))
+      (string-contains? (string-downcase line) "<head>")
+      (string-contains? (string-downcase line) "class=")
+      (string-contains? (string-downcase line) "%")
+      (string-contains? (string-downcase line) ",")
+      (string-contains? (string-downcase line) "{")))
 
 (define (get-file-header file-port)
   (define file-header (make-hash))
@@ -77,12 +68,14 @@
   (for ([line (in-lines file-port)]
         #:break (or (empty-header? line) (not header-reading)))
     (cond
-      [(string-contains? line "-->")
+      [(or (string-contains? line "-->")
+           (string-contains? line "*/"))
        (set! header-reading #f)]
 
       [(and header-reading
             (non-empty-string? line)
-            (not (string-contains? line "<!--")))
+            (not (string-contains? line "<!--"))
+            (not (string-contains? line "/*")))
        (let ([kv (string-split line ":")])
          (hash-set! file-header
                     (string-trim (string-upcase (car kv)))
@@ -106,7 +99,8 @@
 
     (cond
       [(and header-reading
-            (string-contains? line "-->"))
+            (or (string-contains? line "-->")
+                (string-contains? line "*/")))
        (set! header-reading #f)]
 
       [(and (not header-reading)
@@ -128,9 +122,23 @@
 
   file-content)
 
-(define (insert-include-files file-content)
-  ;; TODO: doesn't work with <head>...</head>, for whatever reason
+(define (get-macro-indent macro src [inline #f])
+  (define macro-indent 0)
 
+  (cond
+    [inline
+     (set! macro-indent (string-contains src macro))]
+
+    [else
+     (set! macro-indent
+           (for/fold ([indent 0])
+                     ([line (in-lines src)])
+             (or (string-contains line macro) indent)))
+     (file-position src 0)])
+
+  macro-indent)
+
+(define (include-files file-content)
   (define content-with-includes "")
 
   (call-with-input-string
@@ -139,12 +147,11 @@
      (for ([line (in-lines string-port)])
        (cond
          [(string-contains? line "%INCLUDE")
-          (define include-file (string-split line "/"))
+          (define include-file (string-replace line
+                                               #rx".*%INCLUDE/"
+                                               ""))
 
-          (call-with-input-file
-            (string->path (format "include/~a/~a"
-                                  (cadr include-file)
-                                  (caddr include-file)))
+          (call-with-input-file (format "include/~a" include-file)
             (lambda (file-port)
               (define include-indent (get-macro-indent "%INCLUDE" line #t))
 
@@ -163,139 +170,97 @@
 
   content-with-includes)
 
+(define (get-subdomain-file-path src-file)
+  (let ([src-file-path (path->string src-file)])
+    (cond
+      [(string-contains? src-file-path (param-src))
+       (cdddr (explode-path src-file))]
+
+      [(string-contains? src-file-path (param-shared))
+       (cdr (explode-path src-file))])))
+
 ;; Main functions
 
-(define (build-file sub template template-header src-file)
-  (define dest-file (apply build-path
-                           (cons (format "~a~a" (param-pub) sub)
-                                 (cdddr (explode-path src-file)))))
-  (define dest-dir (path-only dest-file))
+(define (build-file subdomain src-file dest-file)
+  (define template-header null)
+  (define template-content "")
 
-  (display-debug (format "[~a] src-file: ~v" sub src-file))
-  (display-debug (format "[~a] dest-dir: ~v" sub dest-dir))
-  (display-debug (format "[~a] dest-file: ~v" sub dest-file))
+  (define main-indent 0)
 
-  (unless (directory-exists? dest-dir)
-    (make-directory* dest-dir))
+  (call-with-input-file (format "~a~a/templates/default~a"
+                                (param-src)
+                                subdomain
+                                (path-get-extension src-file))
+    (lambda (template-port)
+      (display-debug (format "[~a] template: ~v" subdomain template-port))
 
-  (define src-file-for-display
-    (apply build-path (cdddr (explode-path src-file))))
+      (set! template-header (get-file-header template-port))
+      (set! template-content (get-file-content template-port 0))
 
-  (cond
-    [(path-has-extension? dest-file #".html")
-     (call-with-input-file src-file
-       (lambda (src-port)
-         (display-info (format "[~a] Building ~a"
-                               sub
-                               src-file-for-display))
+      (set! main-indent (get-macro-indent "%MAIN" template-port))))
 
-         (define file-header (get-file-header src-port))
+  (set! template-content (include-files template-content))
 
-         (display-debug (format "[~a] ~a file-header : ~a"
-                                sub
-                                src-file-for-display
-                                file-header))
+  (display-debug (format "[~a] template-header: ~a"
+                         subdomain
+                         template-header))
+  (display-debug (format "[~a] template-content: ~a"
+                         subdomain
+                         template-content))
+  (display-debug (format "[~a] main-indent: ~a"
+                         subdomain
+                         main-indent))
 
-         (call-with-output-file dest-file
-           #:exists 'replace
-           (lambda (dest-port)
-             (define dest-content "")
+  (define src-file-header null)
+  (define src-file-content "")
 
-             (for ([line (in-lines template)])
-               (cond
-                 [(string-contains? line "%CURRENT-PAGE")
-                  (define path (or (path-only src-file-for-display) "/"))
+  (call-with-input-file src-file
+    (lambda (src-file-port)
+      (set! src-file-header (get-file-header src-file-port))
+      (set! src-file-content (get-file-content src-file-port main-indent))))
 
-                  (when (path? path)
-                    (set! path (string-replace (path->string path)
-                                               (regexp "(\\\\|/).*")
-                                               "")))
+  (set! src-file-content (include-files src-file-content))
 
-                  (define current-page
-                    (cond
-                      [(and (equal? path "/") (string-contains? line "href=\"/\""))
-                       " page-header__link_current"] ; TODO: blank shouldn't be necessary
-                      [(and (not (equal? path "/")) (string-contains? line path))
-                       " page-header__link_current"] ; TODO: blank shouldn't be necessary
-                      [else
-                       ""]))
+  (display-debug (format "[~a] src-file-header: ~a"
+                         subdomain
+                         src-file-header))
+  (display-debug (format "[~a] src-file-content: ~a"
+                         subdomain
+                         src-file-content))
 
-                  (set! dest-content
-                        (string-append dest-content
-                                       (string-replace line
-                                                       " %CURRENT-PAGE" ; TODO: blank shouldn't be necessary
-                                                       current-page)
-                                       "\n"))]
+  (call-with-output-file dest-file
+    #:exists 'replace
+    (lambda (dest-port)
+      (set! template-content
+              (string-replace template-content
+                              "%MAIN"
+                              src-file-content))
 
+      (define macros (make-hash))
 
-                 [(string-contains? line "%PAGE-CLASS")
-                  ;; TODO: refactor into a less hacky solution
-                  (set! dest-content
-                        (string-append
-                         dest-content
-                         (string-replace
-                          line
-                          " %PAGE-CLASS" ; TODO: blank shouldn't be necessary
-                          (if (hash-has-key? file-header "PAGE-CLASS")
-                              (string-append
-                               " "
-                               (hash-ref file-header "PAGE-CLASS"))
-                              ""))
-                         "\n"))]
+      (for ([key (in-hash-keys template-header)])
+        (hash-set! macros key (hash-ref template-header key)))
 
-                 [(string-contains? line "%MAIN")
-                  ;; TODO: isolate this section and allow macro
-                  ;; replacement inside it
+      (for ([key (in-hash-keys src-file-header)])
+        (hash-set! macros key (hash-ref src-file-header key)))
 
-                  (define main-indent (get-macro-indent "%MAIN" line #t))
-                  (define main-content (get-file-content src-port main-indent))
+      (for ([macro (in-hash-keys macros)])
+        (set! template-content
+              (string-replace template-content
+                              (format "%~a" macro)
+                              (hash-ref macros macro))))
 
-                  (set! dest-content
-                        (string-append dest-content
-                                       (string-replace line
-                                                       "%MAIN"
-                                                      (insert-include-files main-content))
-                                       "\n"))]
+      (set! template-content
+            (string-replace template-content
+                            #rx" ?%[a-zA-Z0-9-]+"
+                            ""))
 
-                 [else
-                  (set! dest-content
-                        (string-append dest-content line "\n"))]))
+      (display template-content dest-port))))
 
-             (file-position template 0)
+(define (build-sitemap subdomain src-files)
+  (display-info (format "[~a] Generating sitemap.xml" subdomain))
 
-             (define macros (make-hash))
-
-             (for ([key (in-hash-keys template-header)])
-               (hash-set! macros key (hash-ref template-header key)))
-
-             (for ([key (in-hash-keys file-header)])
-               (hash-set! macros key (hash-ref file-header key)))
-
-             (for ([macro (in-hash-keys macros)])
-               (set! dest-content
-                     (string-replace dest-content
-                                     (format "%~a" macro)
-                                     (hash-ref macros macro))))
-
-             (display dest-content dest-port)))))]
-
-    [else
-     (display-info (format "[~a] Copying ~a"
-                           sub
-                           src-file-for-display))
-
-     (copy-file src-file dest-file #:exists-ok? #t)])
-
-  (when (param-compress)
-    (display-info
-     (format "[~a] Compressing ~a" sub src-file-for-display))
-
-    (gzip dest-file)))
-
-(define (build-sitemap sub src-files)
-  (display-info (format "[~a] Generating sitemap.xml" sub))
-
-  (define template #<<EOF
+  (define sitemap-template #<<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ~a
@@ -308,9 +273,9 @@ EOF
   (define first-url #t)
 
   (for-each
-   (lambda (f)
+   (lambda (src-file)
      (let* ([file-modify-date
-             (seconds->date (file-or-directory-modify-seconds f))]
+             (seconds->date (file-or-directory-modify-seconds src-file))]
             [lastmod
              (format "~a-~a-~a"
                      (date-year file-modify-date)
@@ -323,119 +288,118 @@ EOF
                          #:left-pad-string "0"
                          #:min-width 2))]
             [subdomain
-             (if (equal? sub (string->path "www"))
+             (if (equal? subdomain (string->path "www"))
                  ""
-                 (string-append (path->string sub) "."))]
-            [path (cdddr (explode-path f))]
+                 (string-append (path->string subdomain) "."))]
+            [path (get-subdomain-file-path src-file)]
             [domain "deals-curator.com"] ; TODO: remove hard-coded domain
-            [url #<<EOF
+            [url-template #<<EOF
   <url>
     <loc>https://~a~a/~a</loc>
     <lastmod>~a</lastmod>
   </url>
 EOF
                  ])
+       (cond
+         [(= 1 (length path))
+          (set! urls (string-append
+                      urls
+                      (if first-url "" "\n")
+                      (format url-template subdomain domain "" lastmod)))]
+         [else
+          (set! urls (string-append
+                      urls
+                      (if first-url "" "\n")
+                      (format url-template
+                              subdomain
+                              domain
+                              (path-only (apply build-path path))
+                              lastmod)))])
+       (when first-url (set! first-url #f))))
+   (for/list ([src-file (in-list src-files)]
+              #:when (path-has-extension? src-file #".html"))
+     src-file))
 
-       (when (path-has-extension? f #".html")
-         (cond
-           [(= 1 (length path))
-            (set! urls (string-append
-                        urls
-                        (if first-url "" "\n")
-                        (format url
-                                subdomain
-                                domain
-                                ""
-                                lastmod)))]
-           [else
-            (let ([path
-                   (format "~a/"
-                           (string-replace
-                            (path->string
-                             (apply build-path (take path (- (length path) 1))))
-                            "\\"
-                            "/"))])
-              (set! urls (string-append
-                          urls
-                          (if first-url "" "\n")
-                          (format url
-                                  subdomain
-                                  domain
-                                  path
-                                  lastmod))))
-            ])
-         (when first-url
-           (set! first-url #f)))))
+  (let ([sitemap-path (format "~a~a/sitemap.xml" (param-pub) subdomain)])
+    (call-with-output-file sitemap-path
+      #:exists 'replace
+      (lambda (dest-port)
+        (display (format sitemap-template urls) dest-port)))
+
+    (when (param-compress)
+      (display-info
+       (format "[~a] Compressing sitemap.xml" subdomain))
+
+      (gzip sitemap-path))))
+
+(define (build-subdomain shared-files subdomain)
+  (display-info
+   (format "[~a] Building into ~a~a" subdomain (param-pub) subdomain))
+
+  (define src-files
+    (for/list ([src-file (in-directory (format "~a~a/pages"
+                                               (param-src)
+                                               subdomain))]
+               #:when (not (directory-exists? src-file)))
+      src-file))
+
+  (display-debug (format "[~a] src-files: ~v" subdomain src-files))
+
+  (set! src-files (append src-files shared-files))
+
+  (for-each
+   (lambda (src-file)
+     (define dest-file
+       (apply build-path (cons (format "~a~a" (param-pub) subdomain)
+                               (get-subdomain-file-path src-file))))
+     (define src-file-display
+       (apply build-path (get-subdomain-file-path src-file)))
+
+     (display-debug (format "[~a] src-file: ~v" subdomain src-file))
+     (display-debug (format "[~a] dest-file: ~v" subdomain dest-file))
+
+     (let ([dest-dir (path-only dest-file)])
+       (unless (directory-exists? dest-dir)
+         (make-directory* dest-dir)))
+
+     (cond
+       [(or (path-has-extension? src-file #".html")
+            (path-has-extension? src-file #".css")
+            (path-has-extension? src-file #".js"))
+        (display-info (format "[~a] Building ~a" subdomain src-file-display))
+
+        (build-file subdomain src-file dest-file)]
+
+       [else
+        (display-info (format "[~a] Copying ~a" subdomain src-file-display))
+
+        (copy-file src-file dest-file #:exists-ok? #t)])
+
+     (when (param-compress)
+       (display-info
+        (format "[~a] Compressing ~a" subdomain src-file-display))
+
+       (gzip dest-file)))
    src-files)
 
-  (call-with-output-file
-    (string->path (format "~a~a/sitemap.xml" (param-pub) sub))
-    #:exists 'replace
-    (lambda (dest-port)
-      (display (format template urls) dest-port))))
+  (build-sitemap subdomain src-files)
 
-(define (build-subdomain sub)
-  (display-info (format "[~a] Building into ~a~a" sub (param-pub) sub))
-
-  (call-with-input-file (format "~a~a/templates/default.html" (param-src) sub)
-    (lambda (template-port)
-      (display-debug (format "[~a] template: ~v" sub template-port))
-
-      (define template-header (get-file-header template-port))
-
-      (display-debug (format "[~a] template-header : ~a"
-                             sub
-                             template-header))
-
-      (define template-content (get-file-content template-port 0))
-
-      (display-debug (format "[~a] template-content: ~a"
-                             sub
-                             template-content))
-
-      (define src-files
-        (for/list ([file (in-directory (format "~a~a/pages" (param-src) sub))]
-                   #:when (not (directory-exists? file)))
-          file))
-
-      (display-debug (format "[~a] src-files: ~v" sub src-files))
-
-      (define shared-files
-        (for/list ([file (in-directory (format "~a@/pages" (param-src)))] ; TODO: maybe have a param-shared
-                   #:when (not (directory-exists? file)))
-          file))
-
-      (display-debug (format "[~a] shared-files: ~v" sub shared-files))
-
-      (call-with-input-string
-       (insert-include-files template-content)
-       (lambda (string-port)
-         (for-each (curry build-file
-                          sub
-                          string-port
-                          template-header)
-                   src-files)
-
-         (for-each (curry build-file
-                          sub
-                          string-port
-                          template-header)
-                   shared-files)))
-
-      (build-sitemap sub (append src-files shared-files))))
-
-  (display-info (format "[~a] Done" sub)))
+  (display-info (format "[~a] Done" subdomain)))
 
 (define (main)
   (display-info "Starting Site Synthesizer")
 
-  (define subdomains(filter (lambda (sub)
-                              (not (equal? (string->path "@") sub)))
-                            (directory-list (param-src))))
+  (define subdomains (directory-list (param-src)))
+
+  (define shared-files
+    (for/list ([shared-file (in-directory (format "~a" (param-shared)))]
+               #:when (not (directory-exists? shared-file)))
+      shared-file))
 
   (display-debug (format "subdomains: ~v" subdomains))
+  (display-debug (format "shared-files: ~v" shared-files))
 
-  (for-each build-subdomain subdomains))
+  (for-each (curry build-subdomain shared-files) subdomains))
 
 ;; Entry point
 
@@ -445,12 +409,18 @@ EOF
  #:once-each
  [("-c" "--compress") "Compress files with gzip"
                       (param-compress #t)]
+ [("-i" "--include") INCLUDE
+                     "Override default ./include/ include files folder"
+                     (param-include INCLUDE)]
  [("-p" "--pub") PUB
                  "Override default ./pub/ build folder"
                  (param-pub PUB)]
  [("-s" "--src") SRC
                  "Override default ./src/ source folder"
                  (param-src SRC)]
+ [("-S" "--shared") SHARED
+                    "Override default ./share/ shared files folder"
+                    (param-shared SHARED)]
  [("-v" "--verbose") "Output debug information" ; TODO: allow control of how much verbosity (-v and -vv)
                      (param-verbose #t)]
  [("-V" "--version") "Output version information and exit"

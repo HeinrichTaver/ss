@@ -3,33 +3,6 @@
 #+author: Heinrich van Tol Taver
 #+email: git.heinrich.taver@runbox.com
 
-* TODO Avaliar fluxo atual do utilitário
-
-Enquanto eu trabalhava na atualização ~0.5.0~ do ~ss~, notei que
-talvez seja possível simplificar o fluxo de construção dos arquivos,
-deixando pra processar certas coisas só quando são realmente
-necessárias e assim diminuir a quantidade de dados sendo passados de
-lá pra cá.
-
-Preciso desenhar o fluxo atual para avaliar melhor.
-
-* TODO Usar macro de especialização no `body`
-
-Até o momento tenho usado a macro ~MAIN-EXTRA-CLASS~, que me permite
-definir estilizações para páginas específicas dentro do meu site, mas
-tais estilizações necessariamente precisam ocorrer dentro da tag
-~main~. Modificando para que a macro de especializacão de página seja
-movida para a tag ~body~ me permitirá inclusive alterar a visibilidade
-de elementos estruturais.
-
-* TODO Macros a nível de página não devem ser tratadas de maneira especial
-
-Adicionei o recurso à macro ~MAIN-EXTRA-CLASS~ através de mais uma
-condição dentro do ~cond~ que trata a construção do arquivo
-final. Idealmente as macros /key value/ devem ser substituídas
-conforme o necessário e aquelas que sobrarem no template devem ser
-removidas.
-
 * TODO Remover todas as configurações /hard coded/
 
 A ideia é que o ~ss~ seja inteiramente configurável. Definirei valores
@@ -39,24 +12,6 @@ de configuração.
 Não gosta de usar ~%MAIN~ nos seus templates? Não tem problema! Não
 gosta da estrutura ~/src/{sub}/{pages,templates}~? Não tem problema!
 Tudo deverá ser configurável.
-
-* TODO Adicionar branding compartilhado
-
-É desnecessário e tende a erros copiar e colar as variáveis de
-branding em todos os arquivos de CSS. Creio que definir uma variável
-~%BRANDING~ que seja substituída durante a etapa de construção do site
-seja a melhor saída.
-
-O arquivo de /branding/ num primeiro momento pode ficar em
-~/src/@/branding.css~, podendo ser alterado para onde eu desejar
-depois que eu implementar o arquivo de configuração corretamente.
-
-* TODO Expandir fluxo de substituição de macros para arquivos CSS e JS
-
-Expandir o recurso de /templating/ para abranger HTML, CSS e JS me
-permitirá uma melhor modularização e reaproveitamento de códigos
-importantes, diminuindo os pontos de falha e garantindo consistêncio
-por todo o site.
 
 * TODO Implementar arquivos de configuração global e por subdomínio
 
@@ -148,3 +103,56 @@ garantir que o link de afiliado correto seja aplicado a todas as
 páginas que compõem a presell, no momento preciso atuar manualmente
 alterando o link presente nas páginas legais, o que é inconveniente e
 também não escalável.
+
+* DONE Expandir fluxo de substituição de macros para arquivos CSS e JS
+CLOSED: [2025-01-30]
+
+Expandir o recurso de /templating/ para abranger HTML, CSS e JS me
+permitirá uma melhor modularização e reaproveitamento de códigos
+importantes, diminuindo os pontos de falha e garantindo consistência
+por todo o site.
+
+* +Adicionar branding compartilhado+
+CLOSED: [2025-01-30]
+
+É desnecessário e tende a erros copiar e colar as variáveis de
+branding em todos os arquivos de CSS. Creio que definir uma variável
+~%BRANDING~ que seja substituída durante a etapa de construção do site
+seja a melhor saída.
+
+O arquivo de /branding/ num primeiro momento pode ficar em
+~/src/@/branding.css~, podendo ser alterado para onde eu desejar
+depois que eu implementar o arquivo de configuração corretamente.
+
+[2025-01-30] Com a implementação do recurso de /include/ esta
+necessidade foi atendida de outra maneira.
+
+* DONE Macros a nível de página não devem ser tratadas de maneira especial
+CLOSED: [2025-01-30]
+
+Adicionei o recurso à macro ~MAIN-EXTRA-CLASS~ através de mais uma
+condição dentro do ~cond~ que trata a construção do arquivo
+final. Idealmente as macros /key value/ devem ser substituídas
+conforme o necessário e aquelas que sobrarem no template devem ser
+removidas.
+
+* DONE Usar macro de especialização no `body`
+CLOSED: [2025-01-30]
+
+Até o momento tenho usado a macro ~MAIN-EXTRA-CLASS~, que me permite
+definir estilizações para páginas específicas dentro do meu site, mas
+tais estilizações necessariamente precisam ocorrer dentro da tag
+~main~. Modificando para que a macro de especializacão de página seja
+movida para a tag ~body~ me permitirá inclusive alterar a visibilidade
+de elementos estruturais.
+
+* DONE Avaliar fluxo atual do utilitário
+CLOSED: [2025-01-30]
+
+Enquanto eu trabalhava na atualização ~0.5.0~ do ~ss~, notei que
+talvez seja possível simplificar o fluxo de construção dos arquivos,
+deixando pra processar certas coisas só quando são realmente
+necessárias e assim diminuir a quantidade de dados sendo passados de
+lá pra cá.
+
+Preciso desenhar o fluxo atual para avaliar melhor.
