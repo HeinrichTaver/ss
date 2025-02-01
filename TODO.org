@@ -3,6 +3,24 @@
 #+author: Heinrich van Tol Taver
 #+email: git.heinrich.taver@runbox.com
 
+* TODO Implementar gerador de robots.txt
+
+Ou alguma outra solução que garanta que eu tenha um arquivo final
+corretamente configurado para cada subdomínio.
+
+* TODO Implementar templates extras
+
+Atualmente o utilitário busca apenas por ~default.*~, mas eu gostaria
+de ter inúmeros templates, para arquivos especiais. Um dos principais
+exemplos para o momento seria o código do /Ratoeira Ads/.
+
+* TODO Inclusão de arquivos recursiva
+
+Embora eu não tenha certeza se usarei isso tão já, ou se realmente
+haverá necessidade, pode ser interessante fazer com que o fluxo de
+inclusão de arquivos seja recursivo, verificando a existência de
+macros ~%INCLUDE~ e, caso positivo, executar novamente.
+
 * TODO Remover todas as configurações /hard coded/
 
 A ideia é que o ~ss~ seja inteiramente configurável. Definirei valores

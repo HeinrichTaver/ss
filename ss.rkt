@@ -29,7 +29,7 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.6.0")
+(define __version__ "0.6.1")
 
 ;; Parameters
 
@@ -52,30 +52,36 @@
 
 ;; Auxiliary functions
 
-(define (empty-header? line)
-  (or (string-contains? (string-downcase line) "!doctype")
-      (string-contains? (string-downcase line) "<head>")
-      (string-contains? (string-downcase line) "class=")
-      (string-contains? (string-downcase line) "%")
-      (string-contains? (string-downcase line) ",")
-      (string-contains? (string-downcase line) "{")))
+(define (header-delimiter? line delimiter)
+  (cond
+    [(eq? delimiter 'OPEN)
+     (or (string-contains? line "<!--")
+         (string-contains? line "/*"))]
+    [(eq? delimiter 'CLOSE)
+     (or (string-contains? line "-->")
+         (string-contains? line "*/"))]
+    [else #f]))
 
 (define (get-file-header file-port)
   (define file-header (make-hash))
 
+  (define first-line #t)
   (define header-reading #t)
 
   (for ([line (in-lines file-port)]
-        #:break (or (empty-header? line) (not header-reading)))
+        #:break (not header-reading))
+    (when (and first-line (not (header-delimiter? line 'OPEN)))
+      (set! header-reading #f))
+
+    (set! first-line #f)
+
     (cond
-      [(or (string-contains? line "-->")
-           (string-contains? line "*/"))
+      [(header-delimiter? line 'CLOSE)
        (set! header-reading #f)]
 
       [(and header-reading
             (non-empty-string? line)
-            (not (string-contains? line "<!--"))
-            (not (string-contains? line "/*")))
+            (not (header-delimiter? line 'OPEN)))
        (let ([kv (string-split line ":")])
          (hash-set! file-header
                     (string-trim (string-upcase (car kv)))
@@ -88,19 +94,21 @@
 (define (get-file-content file-port indent)
   (define file-content "")
 
+  (define first-line #t)
   (define header-reading #t)
   (define content-reading #f)
   (define content-start #t)
 
   (for ([line (in-lines file-port)])
-    (when (empty-header? line)
+    (when (and first-line (not (header-delimiter? line 'OPEN)))
       (set! header-reading #f)
       (set! content-reading #t))
 
+    (set! first-line #f)
+
     (cond
       [(and header-reading
-            (or (string-contains? line "-->")
-                (string-contains? line "*/")))
+            (header-delimiter? line 'CLOSE))
        (set! header-reading #f)]
 
       [(and (not header-reading)
@@ -110,13 +118,13 @@
 
       [content-reading
        (let* ([indent-spaces (make-string indent #\space)]
-              [indented-line (string-append "\n" indent-spaces line)])
+              [indented-line (string-append indent-spaces line)])
          (cond
            [content-start
-            (set! file-content (string-append file-content line))
+            (set! file-content (string-append file-content indented-line))
             (set! content-start #f)]
            [else
-            (set! file-content (string-append file-content indented-line))]))]))
+            (set! file-content (string-append file-content "\n" indented-line))]))]))
 
   (file-position file-port 0)
 
@@ -160,7 +168,7 @@
               (set! content-with-includes
                     (string-append content-with-includes
                                    (string-replace line
-                                                   #rx"%INCLUDE.*"
+                                                   #rx".*%INCLUDE.*"
                                                    include-file-content)
                                    "\n"))))]
 
@@ -231,10 +239,24 @@
   (call-with-output-file dest-file
     #:exists 'replace
     (lambda (dest-port)
-      (set! template-content
-              (string-replace template-content
-                              "%MAIN"
-                              src-file-content))
+      (define dest-file-content "")
+
+      (call-with-input-string
+       template-content
+       (lambda (template-port)
+         (for ([line (in-lines template-port)])
+           (cond
+             [(string-contains? line "%MAIN")
+              (set! dest-file-content
+                    (string-append dest-file-content
+                                   (string-replace line
+                                                   #rx".*%MAIN"
+                                                   src-file-content)))
+
+              ]
+             [else
+              (set! dest-file-content
+                    (string-append dest-file-content line "\n"))]))))
 
       (define macros (make-hash))
 
@@ -245,17 +267,17 @@
         (hash-set! macros key (hash-ref src-file-header key)))
 
       (for ([macro (in-hash-keys macros)])
-        (set! template-content
-              (string-replace template-content
+        (set! dest-file-content
+              (string-replace dest-file-content
                               (format "%~a" macro)
                               (hash-ref macros macro))))
 
-      (set! template-content
-            (string-replace template-content
+      (set! dest-file-content
+            (string-replace dest-file-content
                             #rx" ?%[a-zA-Z0-9-]+"
                             ""))
 
-      (display template-content dest-port))))
+      (display dest-file-content dest-port))))
 
 (define (build-sitemap subdomain src-files)
   (display-info (format "[~a] Generating sitemap.xml" subdomain))
@@ -299,7 +321,7 @@ EOF
     <lastmod>~a</lastmod>
   </url>
 EOF
-                 ])
+                          ])
        (cond
          [(= 1 (length path))
           (set! urls (string-append
