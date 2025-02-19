@@ -3,10 +3,18 @@
 #+author: Heinrich van Tol Taver
 #+email: git.heinrich.taver@runbox.com
 
-* TODO Implementar gerador de robots.txt
+* TODO Implementar /watch mode/
 
-Ou alguma outra solução que garanta que eu tenha um arquivo final
-corretamente configurado para cada subdomínio.
+Ficar executando o mesmo comando inúmeras vezes cansa. Preciso
+implementar um /watch mode/ no ~ss~, permitindo um fluxo de trabalho
+mais suave.
+
+* TODO Adicionar recurso de bootstrap de subdomínio
+
+Acho que seria bem interessante, agora que tenho uma página de presell
+muito bem desenvolvida, transformá-la numa estrutura inicial que
+poderia ser criada e configurada automaticamente pelo ~ss~, algo como
+~ss --new-subdomain kerassentials~
 
 * TODO Implementar templates extras
 
@@ -60,16 +68,6 @@ Talvez seja possível integrar a ferramenta ~ss~ com a ~rsync~ e
 atualizar o site final. Provavelmente devo permitir configuração de
 diretórios que nunca devem ser substituídos, como aqueles que
 armazenam scripts de terceiros e são gerenciados por outros scripts.
-
-* TODO Adicionar recurso para remoção de comentários no código
-
-Para diminuir o tamanho dos arquivos finais, no processamento com
-~--compress~ ativo, remover os comentários seria interessante,
-evitando uma etapa que hoje é manual.
-
-Talvez seja possível reaproveitar o mecanismo que identifica a
-identação do conteúdo. O mecanismo também deve ser capaz de trabalhar
-com diferentes tipos de arquivo (HTML, CSS e JS basicamente).
 
 * TODO Adicionar recurso para validação de /anchor tags/
 
@@ -174,3 +172,20 @@ necessárias e assim diminuir a quantidade de dados sendo passados de
 lá pra cá.
 
 Preciso desenhar o fluxo atual para avaliar melhor.
+
+* DONE Adicionar recurso para remoção de comentários no código
+CLOSED: [2025-02-19]
+
+Para diminuir o tamanho dos arquivos finais, no processamento com
+~--compress~ ativo, remover os comentários seria interessante,
+evitando uma etapa que hoje é manual.
+
+Talvez seja possível reaproveitar o mecanismo que identifica a
+identação do conteúdo. O mecanismo também deve ser capaz de trabalhar
+com diferentes tipos de arquivo (HTML, CSS e JS basicamente).
+
+* DONE Implementar gerador de robots.txt
+CLOSED: [2025-02-19]
+
+Ou alguma outra solução que garanta que eu tenha um arquivo final
+corretamente configurado para cada subdomínio.

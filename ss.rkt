@@ -29,7 +29,7 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.6.1")
+(define __version__ "0.7.0")
 
 ;; Parameters
 
@@ -177,6 +177,14 @@
                 (string-append content-with-includes line "\n"))]))))
 
   content-with-includes)
+
+(define (commented-line? line)
+  ;; TODO: this function should work on all supported file types
+  (cond
+    [(regexp-match #rx"^\\s*//" (string-trim line))
+     #t]
+    [else
+     #f]))
 
 (define (get-subdomain-file-path src-file)
   (let ([src-file-path (path->string src-file)])
@@ -387,7 +395,8 @@ EOF
      (cond
        [(or (path-has-extension? src-file #".html")
             (path-has-extension? src-file #".css")
-            (path-has-extension? src-file #".js"))
+            (path-has-extension? src-file #".js")
+            (path-has-extension? src-file #".txt"))
         (display-info (format "[~a] Building ~a" subdomain src-file-display))
 
         (build-file subdomain src-file dest-file)]
@@ -401,7 +410,34 @@ EOF
        (display-info
         (format "[~a] Compressing ~a" subdomain src-file-display))
 
-       (gzip dest-file)))
+       ;; TODO: only lines fully commented out are being removed. I
+       ;; need to expand this so that inline comments are also removed
+
+       (cond
+         [(or (path-has-extension? src-file #".html")
+              (path-has-extension? src-file #".css")
+              (path-has-extension? src-file #".js")
+              (path-has-extension? src-file #".txt"))
+          (define dest-file-compressed-content "")
+
+          (call-with-input-file dest-file
+            (lambda (dest-in-port)
+              (for ([line (in-lines dest-in-port)]
+                    #:when (and (not (commented-line? line))
+                                (non-empty-string? (string-trim line))))
+                (set! dest-file-compressed-content
+                      (string-append dest-file-compressed-content line "\n")))))
+
+          (call-with-input-string
+           dest-file-compressed-content
+           (lambda (dest-in-port)
+             (call-with-output-file (string-append (path->string dest-file) ".gz")
+               #:exists 'replace
+               (lambda (dest-out-port)
+                 (gzip-through-ports dest-in-port dest-out-port #f 0)))))]
+
+         [else
+          (gzip dest-file)])))
    src-files)
 
   (build-sitemap subdomain src-files)
