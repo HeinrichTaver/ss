@@ -253,6 +253,7 @@
        template-content
        (lambda (template-port)
          (for ([line (in-lines template-port)])
+	   ;; TODO: remove commented lines here
            (cond
              [(string-contains? line "%MAIN")
               (set! dest-file-content
@@ -412,6 +413,10 @@ EOF
 
        ;; TODO: only lines fully commented out are being removed. I
        ;; need to expand this so that inline comments are also removed
+
+       ;; TODO: only the gzipped file is being "cleaned". I think that
+       ;; the code below should be in another place and then I can get
+       ;; back at simply using the `gzip` function.
 
        (cond
          [(or (path-has-extension? src-file #".html")
