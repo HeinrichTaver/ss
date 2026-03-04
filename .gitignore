@@ -1,8 +1,9 @@
 *
 
 !.gitignore
+!LICENSE
 !README.md
 !TODO.org
-!ss.rkt
 !example
 !example/**
+!ss.rkt

@@ -54,3 +54,8 @@ The `--compress` flag enables Gzip compression of all the resulting files.
 ```sh
 racket ss.rkt --domain my-perfect-domain.com --compress
 ```
+
+
+## ⚖️ Licensing
+
+[MIT License](https://spdx.org/licenses/MIT.html), see `LICENSE`
