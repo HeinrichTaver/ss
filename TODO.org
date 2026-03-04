@@ -3,189 +3,159 @@
 #+author: Heinrich van Tol Taver
 #+email: git.heinrich.taver@runbox.com
 
-* TODO Implementar /watch mode/
+* TODO Implement /watch mode/
 
-Ficar executando o mesmo comando inúmeras vezes cansa. Preciso
-implementar um /watch mode/ no ~ss~, permitindo um fluxo de trabalho
-mais suave.
+It's tiring to  run the same command  repeatedly. I need to  implement a /watch
+mode/ in ~ss~, allowing for a smoother workflow.
 
-* TODO Adicionar recurso de bootstrap de subdomínio
+* TODO Add subdomain bootstrap feature
 
-Acho que seria bem interessante, agora que tenho uma página de presell
-muito bem desenvolvida, transformá-la numa estrutura inicial que
-poderia ser criada e configurada automaticamente pelo ~ss~, algo como
-~ss --new-subdomain kerassentials~
+I think it would  be interesting to turn my well-developed  presell page into a
+bootstrap  structure  that  ~ss~  could  automatically  create  and  configure,
+something like ~ss --new-subdomain <subdomain>~.
 
-* TODO Implementar templates extras
+* TODO Implement additional templates
 
-Atualmente o utilitário busca apenas por ~default.*~, mas eu gostaria
-de ter inúmeros templates, para arquivos especiais. Um dos principais
-exemplos para o momento seria o código do /Ratoeira Ads/.
+Currently, the utility only searches for  ~default.*~, but I would like to have
+numerous templates for  special files.
 
-* TODO Inclusão de arquivos recursiva
+* TODO Recursive file inclusion
 
-Embora eu não tenha certeza se usarei isso tão já, ou se realmente
-haverá necessidade, pode ser interessante fazer com que o fluxo de
-inclusão de arquivos seja recursivo, verificando a existência de
-macros ~%INCLUDE~ e, caso positivo, executar novamente.
+Although I'm not sure if I'll use this right away, or if there will actually be
+a need,  it might  be interesting  to make the  file inclusion  flow recursive,
+checking for the existence of ~%INCLUDE~ macros, and if so, running it again.
 
-* TODO Remover todas as configurações /hard coded/
+* TODO Remove all hardcoded configurations
 
-A ideia é que o ~ss~ seja inteiramente configurável. Definirei valores
-padrões no código fonte, mas todos poderão ser substituídos no arquivo
-de configuração.
+The idea  is that ~ss~ should  be entirely configurable. I  will define default
+values  in the  source code,  but  all of  them  should be  replaceable in  the
+configuration file.   Don't like using  ~%MAIN~ in your templates?  No problem!
+Don't like the ~/src/{sub}/{pages,templates}~ structure? No problem! Everything
+should be configurable.
 
-Não gosta de usar ~%MAIN~ nos seus templates? Não tem problema! Não
-gosta da estrutura ~/src/{sub}/{pages,templates}~? Não tem problema!
-Tudo deverá ser configurável.
+* TODO Implement global and subdomain configuration files
 
-* TODO Implementar arquivos de configuração global e por subdomínio
+The idea is  that I should be  able to configure shared  directory mappings and
+their  local equivalents;  define global  macros; define  site-specific macros,
+etc.  It's necessary  to reduce the chances of errors,  especially in important
+items like  affiliate links. Instead  of defining  these things in  each page's
+macros,  ~ss~  should access  the  configuration  files to  retrieve  sensitive
+information.
 
-A ideia é que eu consiga configurar apontamento de diretórios
-compartilhados e seu equivalente local; definir macros globais;
-definir macros do site; etc.
+* TODO Add support for local CSS files
 
-É preciso reduzir as chances de errar, especialmente em itens
-importantes como links de afiliação. Ao invés de definir essas coisas
-nas macros de cada página, o ~ss~ deve acessar os arquivos de
-configuração para a busca de informações mais sensíveis.
+Whenever   ~ss~  identifies   a   local   CSS  file,   add   an  extra   ~<link
+rel="stylesheet">~ tag to the resulting page.  With this implemented, I believe
+it would be possible to create a structure where I can load extra CSS only when
+necessary.  The  idea  is  that  ~/index.css~ should  be  as  comprehensive  as
+possible, and as the directory hierarchy becomes deeper, styling rules specific
+to  that subdirectory  should be  loaded, for  example, ~/legal/index.css~  for
+legal pages.
 
-* TODO Adicionar suporte a arquivos de CSS locais
+* TODO Add feature to update the website on the VPS
 
-Sempre que o ~ss~ identificar que há um CSS local, adicionar uma tag
-~<link rel="stylesheet">~ extra na página resultante.
+It might  be possible to  integrate the ~ss~ tool  with ~rsync~ and  update the
+final website. I  will probably allow configuration of  directories that should
+never be  overwritten, such  as those  that store  third-party scripts  and are
+managed by other scripts.
 
-Com isto implementado, creio que seria possível criar uma estrutura
-onde consigo carregar CSS extra apenas quando necessário. A ideia é
-que o ~/index.css~ seja o mais abrangente e conforme a hierarquia de
-diretórios vai ficando mais profundas, sejam carregadas regras de
-estilização exclusivas daquele subdiretório, por exemplo
-~/legal/index.css~ para as páginas legais.
+* TODO Add feature to validate anchor tags
 
-* TODO Adicionar recurso para atualização do site no VPS
+To avoid  unnecessary redirects,  anchor tags for  directories should  end with
+~/~.   It's possible  that this  feature is  redundant if  I can  configure the
+OpenBSD  ~httpd~  to  rewrite  incorrect  requests.  On  the  other  hand,  the
+mechanism implemented here might be useful for other future validators, if it's
+generic enough.
 
-Talvez seja possível integrar a ferramenta ~ss~ com a ~rsync~ e
-atualizar o site final. Provavelmente devo permitir configuração de
-diretórios que nunca devem ser substituídos, como aqueles que
-armazenam scripts de terceiros e são gerenciados por outros scripts.
+* TODO URLs break macro substitution
 
-* TODO Adicionar recurso para validação de /anchor tags/
+Since URLs  start with ~https:~,  the use of the  ~:~ character as  a separator
+between the /key/ and /value/ of the macros is causing some problems. I need to
+identify  a  better approach,  or  something  that  joins  the parts  that  are
+incorrectly separated.  For now, I'm  using the workaround ~https://%MACRO~, so
+I don't have to deal with two ~:~ in the same line.
 
-Para evitar redirecionamentos desnecessários, as /anchor tags/ para
-diretórios devem ser finalizadas com ~/~.
-
-Pode ser que este recurso seja redundante se eu conseguir configurar o
-~httpd~ do /OpenBSD/ para que ele reescreva as requisições
-incorretas. Por outro lado, pode ser que o mecanismo implementado aqui
-seja útil para outros validadores futuros, se for genérico o
-suficiente.
-
-* TODO URLs quebram a substituição das macros
-
-Uma vez que URLs começam com ~https:~, o uso do caractere ~:~
-separador de /chave/ e /valor/ das macros está gerando alguns
-problemas. Preciso identificar uma abordagem melhor, ou algo que junte
-as partes indevidamente separadas.
-
-Por enquanto estou usando a solução de contorno ~https://%MACRO~,
-assim não preciso lidar com dois ~:~ numa mesma linha.
-
-* DONE Tratar abertura de arquivos independente de sistema operacional
+* DONE Handle file opening regardless of operating system
 CLOSED: [2024-12-21]
 
-Inicialmente esta tarefa foi criada pensando na implementação em
-Python e uso do método ~os.path.realpath~ (ou similar). Provavelmente
-em Racket há métodos semelhantes.
+Initially, this task was created with  the implementation in Python and the use
+of the ~os.path.realpath~ method (or similar) in mind. Probably in Racket there
+are similar methods.
 
-* DONE Adicionar recurso geração de sitemap.xml automática
+* DONE Add feature to generate sitemap.xml automatically
 CLOSED: [2024-12-27]
 
-Para que os motores de busca indexem corretamente o site e mantenham
-seus índices atualizados, idealmente deve-ser fornecer um
-~sitemap.xml~. Atualmente este arquivo está sendo gerado manualmente,
-mas deve ser bem simples de automatizar isto durante a etapa de
-construção do site.
+In  order for  search engines  to index  the website  correctly and  keep their
+indexes up  to date, it  is ideal to  provide a ~sitemap.xml~.  Currently, this
+file is  generated manually,  but it  should be quite  simple to  automate this
+during the  website build  stage.  The  ~lastmod~ tag will  be filled  with the
+modification date of the files in ~/src/{sub}/pages/*~.
 
-A tag ~lastmod~ será preenchida com a data de modificação dos arquivos
-presentes em ~/src/{sub}/pages/*~.
-
-* DONE Implementar macros a nível de template
+* DONE Implement macros at the template level
 CLOSED: [2025-01-20]
 
-Talvez redundante se o recurso de configuração através de arquivos de
-texto for implementado, permitir a definição de macros no template
-traria o conceito de macros globais ao utilitário. Por exemplo, para
-garantir que o link de afiliado correto seja aplicado a todas as
-páginas que compõem a presell, no momento preciso atuar manualmente
-alterando o link presente nas páginas legais, o que é inconveniente e
-também não escalável.
+Perhaps  redundant  if   the  configuration  feature  through   text  files  is
+implemented, allowing the definition of macros  in the template would bring the
+concept  of global  macros to  the  utility. For  example, to  ensure that  the
+correct affiliate  link is  applied to all  pages that make  up the  presell, I
+currently  have to  manually  change the  link  in the  legal  pages, which  is
+inconvenient and not scalable.
 
-* DONE Expandir fluxo de substituição de macros para arquivos CSS e JS
+* DONE Expand macro substitution flow for CSS and JS files
 CLOSED: [2025-01-30]
 
-Expandir o recurso de /templating/ para abranger HTML, CSS e JS me
-permitirá uma melhor modularização e reaproveitamento de códigos
-importantes, diminuindo os pontos de falha e garantindo consistência
-por todo o site.
+Expanding the templating  feature to cover HTML,  CSS, and JS will  allow me to
+better  modularize and  reuse important  code, reducing  points of  failure and
+ensuring consistency throughout the website.
 
-* +Adicionar branding compartilhado+
+* +Add shared branding+
 CLOSED: [2025-01-30]
 
-É desnecessário e tende a erros copiar e colar as variáveis de
-branding em todos os arquivos de CSS. Creio que definir uma variável
-~%BRANDING~ que seja substituída durante a etapa de construção do site
-seja a melhor saída.
+It is unnecessary and prone to errors  to copy and paste the branding variables
+into all  CSS files.  I believe  that defining a  ~%BRANDING~ variable  that is
+replaced during  the website build  stage is  the best solution.   The branding
+file  can  initially be  in  ~/src/@/branding.css~,  which  can be  changed  to
+wherever  I   want  after  I   implement  the  configuration   file  correctly.
 
-O arquivo de /branding/ num primeiro momento pode ficar em
-~/src/@/branding.css~, podendo ser alterado para onde eu desejar
-depois que eu implementar o arquivo de configuração corretamente.
+[2025-01-30] With  the implementation of  the /include/ feature, this  need was
+met in another way.
 
-[2025-01-30] Com a implementação do recurso de /include/ esta
-necessidade foi atendida de outra maneira.
-
-* DONE Macros a nível de página não devem ser tratadas de maneira especial
+* DONE Macros at the page level should not be treated differently
 CLOSED: [2025-01-30]
 
-Adicionei o recurso à macro ~MAIN-EXTRA-CLASS~ através de mais uma
-condição dentro do ~cond~ que trata a construção do arquivo
-final. Idealmente as macros /key value/ devem ser substituídas
-conforme o necessário e aquelas que sobrarem no template devem ser
-removidas.
+I added the  feature to the ~MAIN-EXTRA-CLASS~ macro  through another condition
+within the  ~cond~ that handles  the construction  of the final  file. Ideally,
+/key value/ macros should  be replaced as needed, and those  that remain in the
+template should be removed.
 
-* DONE Usar macro de especialização no `body`
+* DONE Use macro for specialization in =body=
 CLOSED: [2025-01-30]
 
-Até o momento tenho usado a macro ~MAIN-EXTRA-CLASS~, que me permite
-definir estilizações para páginas específicas dentro do meu site, mas
-tais estilizações necessariamente precisam ocorrer dentro da tag
-~main~. Modificando para que a macro de especializacão de página seja
-movida para a tag ~body~ me permitirá inclusive alterar a visibilidade
-de elementos estruturais.
+So far,  I have  been using  the ~MAIN-EXTRA-CLASS~ macro,  which allows  me to
+define  stylings  for  specific  pages   on  my  website,  but  these  stylings
+necessarily have to  occur within the ~main~  tag. By modifying it  so that the
+page specialization macro  is moved to the  ~body~ tag, I will even  be able to
+change the visibility of structural elements.
 
-* DONE Avaliar fluxo atual do utilitário
+* DONE Evaluate current utility flow
 CLOSED: [2025-01-30]
 
-Enquanto eu trabalhava na atualização ~0.5.0~ do ~ss~, notei que
-talvez seja possível simplificar o fluxo de construção dos arquivos,
-deixando pra processar certas coisas só quando são realmente
-necessárias e assim diminuir a quantidade de dados sendo passados de
-lá pra cá.
+While I was  updating ~0.5.0~ of ~ss~,  I noticed that it might  be possible to
+simplify the  file build  flow, only  processing certain  things when  they are
+actually needed,  and thus reducing  the amount of  data being passed  back and
+forth.  I need to draw the current flow to better evaluate it.
 
-Preciso desenhar o fluxo atual para avaliar melhor.
-
-* DONE Adicionar recurso para remoção de comentários no código
+* DONE Add feature to remove comments in code
 CLOSED: [2025-02-19]
 
-Para diminuir o tamanho dos arquivos finais, no processamento com
-~--compress~ ativo, remover os comentários seria interessante,
-evitando uma etapa que hoje é manual.
+To reduce the size of the  final files, removing comments during the processing
+with  ~--compress~  enabled would  be  interesting,  avoiding  a step  that  is
+currently manual.  It might be possible  to reuse the mechanism that identifies
+the  content indentation.  The  mechanism  should also  be  able  to work  with
+different file types (HTML, CSS, and JS basically).
 
-Talvez seja possível reaproveitar o mecanismo que identifica a
-identação do conteúdo. O mecanismo também deve ser capaz de trabalhar
-com diferentes tipos de arquivo (HTML, CSS e JS basicamente).
-
-* DONE Implementar gerador de robots.txt
+* DONE Implement robots.txt generator
 CLOSED: [2025-02-19]
 
-Ou alguma outra solução que garanta que eu tenha um arquivo final
-corretamente configurado para cada subdomínio.
+Or some other solution that ensures I have a correctly configured file for each
+subdomain.
