@@ -29,11 +29,12 @@
 ;; Metadata
 
 (define __author__ "Heinrich van Tol Taver")
-(define __version__ "0.7.0")
+(define __version__ "0.7.1")
 
 ;; Parameters
 
 (define param-compress (make-parameter #f))
+(define param-domain (make-parameter "example.com"))
 (define param-include (make-parameter "include/"))
 (define param-pub (make-parameter "pub/"))
 (define param-shared (make-parameter "share/"))
@@ -323,7 +324,7 @@ EOF
                  ""
                  (string-append (path->string subdomain) "."))]
             [path (get-subdomain-file-path src-file)]
-            [domain "deals-curator.com"] ; TODO: remove hard-coded domain
+            [domain (param-domain)]
             [url-template #<<EOF
   <url>
     <loc>https://~a~a/~a</loc>
@@ -472,6 +473,9 @@ EOF
  #:once-each
  [("-c" "--compress") "Compress files with gzip"
                       (param-compress #t)]
+ [("-d" "--domain") DOMAIN
+                    "Override default example.com domain"
+                    (param-domain DOMAIN)]
  [("-i" "--include") INCLUDE
                      "Override default ./include/ include files folder"
                      (param-include INCLUDE)]
