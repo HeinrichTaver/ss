@@ -1,6 +1,7 @@
 *
-!*/
 
 !.gitignore
 !TODO.org
 !ss.rkt
+!example
+!example/**
