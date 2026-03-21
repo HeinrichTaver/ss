@@ -4,12 +4,12 @@ Site Synthesizer (ss) is a utility designed to simplify the development of stati
 By incorporating a few macros into your meticulously crafted website files, you can access the vital functionalities offered by tools like Hugo, without needing to learn any new syntax.
 
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 - [Racket](https://www.racket-lang.org)
 
 
-##  🚀 Quick Start
+## Quick Start
 
 ### 1. Clone the repository
 
@@ -56,6 +56,6 @@ racket ss.rkt --domain my-perfect-domain.com --compress
 ```
 
 
-## ⚖️ Licensing
+## Licensing
 
 [MIT License](https://spdx.org/licenses/MIT.html), see `LICENSE`
